@@ -19,7 +19,7 @@ No programming or command-line setup is needed. You will need a free GitHub acco
 
 The app uses relative file paths and supports this repository URL format. The service worker requires HTTPS; GitHub Pages provides it automatically.
 
-## Install on a Samsung Galaxy S23 Ultra
+## Install on the phone
 
 1. Connect to the internet and open the published HTTPS address in **Google Chrome** on the phone.
 2. Wait for fitlog to finish loading once. Chrome may offer **Install app**; otherwise open the three-dot menu and choose **Install app** or **Add to Home screen**.
