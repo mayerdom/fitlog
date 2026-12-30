@@ -68,7 +68,7 @@
       const total = Core.entryTotal(data.entries, exercise.id, today());
       const progress = exercise.goal ? Math.min(total / exercise.goal * 100, 100) : (total ? 100 : 0);
       const goalReached = total >= exercise.goal;
-      return `<article class="exercise-card${goalReached ? " goal-met" : ""}">
+      return `<article class="exercise-card${goalReached ? " goal-met" : ""}" role="button" tabindex="0" data-log-exercise="${escapeHTML(exercise.id)}" aria-label="Log ${escapeHTML(exercise.name)} workout">
         <div class="exercise-card-top"><span class="exercise-name">${escapeHTML(exercise.name)}</span>
         <span class="exercise-progress-label">${fmtNumber(total)} / ${fmtNumber(exercise.goal)} today</span></div>
         <div class="progress-track" role="progressbar" aria-label="${escapeHTML(exercise.name)} daily goal" aria-valuemin="0" aria-valuemax="${exercise.goal || 1}" aria-valuenow="${Math.min(total, exercise.goal)}">
@@ -76,9 +76,11 @@
         </div>
       </article>`;
     }).join("");
+    const cutoff = Core.dateString(Core.addDays(currentDate, -29));
     const recent = [...data.entries]
+      .filter(entry => entry.date >= cutoff && entry.date <= today())
       .sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || "").localeCompare(a.createdAt || ""));
-    const visibleEntries = showAllEntries ? recent : recent.slice(0, 8);
+    const visibleEntries = showAllEntries ? recent : recent.slice(0, 3);
     const recentHTML = visibleEntries.length ? visibleEntries.map(entry => {
       const date = Core.parseDate(entry.date);
       const dateLabel = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" }).format(date);
@@ -86,13 +88,17 @@
         <span class="entry-row-name">${escapeHTML(exerciseName(entry.exerciseId))} · ${fmtNumber(entry.reps)}</span>
         <span class="entry-row-meta">${dateLabel}</span>
         <span class="entry-row-actions">
-          <button class="text-button" type="button" data-edit-entry="${escapeHTML(entry.id)}">Edit</button>
-          <button class="text-button" type="button" data-delete-entry="${escapeHTML(entry.id)}">Delete</button>
+          <button class="entry-icon-button" type="button" data-edit-entry="${escapeHTML(entry.id)}" aria-label="Edit workout" title="Edit">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5 5 5M4 20l4.2-.8L19.5 7.9a2.1 2.1 0 0 0-3-3L5.2 16.2 4 20Z"/></svg>
+          </button>
+          <button class="entry-icon-button" type="button" data-delete-entry="${escapeHTML(entry.id)}" aria-label="Delete workout" title="Delete">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg>
+          </button>
         </span>
       </div>`;
     }).join("") : `<p class="empty-state">No workouts yet. Log your first set to get started.</p>`;
-    const showMore = recent.length > 8
-      ? `<button type="button" class="text-button" id="toggle-workout-history">${showAllEntries ? "Show fewer" : `Show all ${recent.length} workouts`}</button>`
+    const showMore = recent.length > 3
+      ? `<button type="button" class="text-button view-more-button" id="toggle-workout-history">${showAllEntries ? "view less" : "view more"}</button>`
       : "";
 
     app.innerHTML = `<section class="page-heading">
@@ -102,9 +108,19 @@
     <section><div class="section-header"><h2>Today</h2></div><div class="exercise-list">${cards}</div></section>
     <section class="section"><div class="section-header"><h2>Recent workouts</h2><div class="section-actions">
       <button type="button" class="secondary-button previous-workout-button" id="add-previous-workout">Add previous workout</button>${showMore}
-    </div></div><div class="recent-list">${recentHTML}</div></section>`;
+    </div></div>    <div class="recent-list">${recentHTML}${showMore}</div></section>`;
     document.getElementById("log-workout").addEventListener("click", () => openExercisePicker("today"));
     document.getElementById("add-previous-workout").addEventListener("click", () => openExercisePicker("previous"));
+    app.querySelectorAll("[data-log-exercise]").forEach(card => {
+    const log = () => openWorkoutDialog({ exerciseId: card.dataset.logExercise }, "today");
+    card.addEventListener("click", log);
+    card.addEventListener("keydown", event => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        log();
+      }
+    });
+    });
     document.getElementById("toggle-workout-history")?.addEventListener("click", () => {
       showAllEntries = !showAllEntries;
       renderTraining();
@@ -197,8 +213,8 @@
         tooltip.querySelector("rect").setAttribute("width", "184");
         tooltip.querySelector(".tooltip-date").textContent = bar.longLabel;
         tooltip.querySelector(".tooltip-value").textContent = stats.view === "year"
-          ? `${fmtNumber(bar.value)} repetitions per day`
-          : `${fmtNumber(bar.value)} repetitions`;
+          ? `${fmtNumber(bar.value)} reps per day`
+          : `${fmtNumber(bar.value)} reps`;
         tooltip.setAttribute("visibility", "visible");
       };
       hit.addEventListener("pointerdown", event => {
@@ -214,6 +230,27 @@
       });
       hit.addEventListener("contextmenu", event => event.preventDefault());
     });
+    const chart = svg.closest(".chart-scroll");
+    let touchStart;
+    chart.addEventListener("touchstart", event => {
+      if (event.touches.length !== 1) {
+        touchStart = null;
+        return;
+      }
+      touchStart = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+    }, { passive: true });
+    chart.addEventListener("touchend", event => {
+      if (!touchStart || event.changedTouches.length !== 1) return;
+      const deltaX = event.changedTouches[0].clientX - touchStart.x;
+      const deltaY = event.changedTouches[0].clientY - touchStart.y;
+      touchStart = null;
+      if (Math.abs(deltaX) < 45 || Math.abs(deltaX) <= Math.abs(deltaY)) return;
+      const nextButton = document.getElementById("next-period");
+      if (deltaX < 0 && nextButton.disabled) return;
+      statsAnchor = Core.shiftPeriod(stats.view, statsAnchor, deltaX > 0 ? -1 : 1);
+      renderStatistics();
+    }, { passive: true });
+    chart.addEventListener("touchcancel", () => { touchStart = null; }, { passive: true });
     window.addEventListener("pointerup", hide, { once: true });
   }
 
