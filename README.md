@@ -31,7 +31,8 @@ The app and its installable icon work best when accessed using the HTTPS address
 ## Using fitlog
 
 - **Training:** choose **Log Workout**, select an exercise, enter today's repetitions or tap a quick suggestion, then save. Use **Add previous workout** beside Recent workouts to choose an exercise and date for an entry you missed. Use a workout's Edit or Delete control to correct an entry.
-- **Statistics:** select an exercise, then choose **W** (week), **M** (month), or **J** (year). Use the arrows to move between periods. Press and hold a chart bar to see its date and value; release to dismiss it.
+- New installs include **Push-ups** (goal 100; suggestions 10, 20, 30), **Pull-ups** (goal 20; suggestions 3, 5, 8), and **Biceps curls** (goal 40; suggestions 10, 12, 15). Existing Squats records are preserved when updating.
+- **Statistics:** select an exercise, then choose **W** (week), **M** (month), or **J** (year). Use **today** to return to the current period, or use the arrows to move between periods. Charts fit the screen, show period totals and averages, and use whole-number vertical-axis labels. Press and hold a chart bar to see its date and value; release to dismiss it.
 - **Settings:** rename exercises, change separate daily goals and quick-entry suggestions, or add an exercise. **Export backup** downloads a JSON copy. **Import backup** validates a JSON backup and asks before replacing the data on this device.
 
 ## Statistics and goal behavior

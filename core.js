@@ -5,7 +5,7 @@
   const DEFAULT_EXERCISES = [
     { id: "push-ups", name: "Push-ups", goal: 100, suggestions: [10, 20, 30] },
     { id: "pull-ups", name: "Pull-ups", goal: 20, suggestions: [3, 5, 8] },
-    { id: "squats", name: "Squats", goal: 50, suggestions: [10, 20, 30] }
+    { id: "biceps-curls", name: "Biceps curls", goal: 40, suggestions: [10, 12, 15] }
   ];
 
   function dateString(date) {
@@ -151,6 +151,23 @@
     };
   }
 
+  function upgradeDefaultExercises(data) {
+    const exercises = data.exercises;
+    if (exercises.some(exercise => exercise.id === "biceps-curls")) return data;
+    const squatIndex = exercises.findIndex(exercise => exercise.id === "squats" && exercise.name === "Squats" &&
+      exercise.goal === 50 && exercise.suggestions.length === 3 &&
+      exercise.suggestions.every((value, index) => value === [10, 20, 30][index]));
+    const hasSquatHistory = data.entries.some(entry => entry.exerciseId === "squats");
+    const biceps = { id: "biceps-curls", name: "Biceps curls", goal: 40, suggestions: [10, 12, 15] };
+    if (squatIndex !== -1 && !hasSquatHistory) {
+      exercises[squatIndex] = biceps;
+      if (data.selectedExerciseId === "squats") data.selectedExerciseId = biceps.id;
+    } else {
+      exercises.push(biceps);
+    }
+    return data;
+  }
+
   function validateData(data) {
     if (!data || data.version !== 1 || !Array.isArray(data.exercises) || !Array.isArray(data.entries)) {
       throw new Error("This file is not a supported fitlog backup.");
@@ -196,6 +213,7 @@
     periodStart,
     shiftPeriod,
     todayString,
+    upgradeDefaultExercises,
     validateData
   };
   root.FitlogCore = api;

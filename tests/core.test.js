@@ -44,6 +44,28 @@ assert.equal(week.average, 40);
 
 const backup = Core.createInitialData(new Date(2024, 0, 1));
 assert.equal(Core.validateData(backup), true);
+assert.deepEqual(backup.exercises[2], {
+  id: "biceps-curls",
+  name: "Biceps curls",
+  goal: 40,
+  suggestions: [10, 12, 15]
+});
+const legacy = {
+  ...backup,
+  exercises: backup.exercises.slice(0, 2).concat([{ id: "squats", name: "Squats", goal: 50, suggestions: [10, 20, 30] }]),
+  selectedExerciseId: "squats"
+};
+assert.equal(Core.upgradeDefaultExercises(legacy).selectedExerciseId, "biceps-curls");
+assert.equal(legacy.exercises[2].id, "biceps-curls");
+const legacyWithHistory = {
+  ...backup,
+  exercises: backup.exercises.slice(0, 2).concat([{ id: "squats", name: "Squats", goal: 50, suggestions: [10, 20, 30] }]),
+  entries: [{ id: "squat-set", exerciseId: "squats", date: "2024-01-01", reps: 12 }]
+};
+Core.upgradeDefaultExercises(legacyWithHistory);
+assert.equal(legacyWithHistory.exercises[2].id, "squats");
+assert.equal(legacyWithHistory.exercises[3].id, "biceps-curls");
+assert.equal(legacyWithHistory.entries[0].exerciseId, "squats");
 assert.throws(() => Core.validateData({ version: 1, exercises: [], entries: [] }), /at least one exercise/);
 assert.throws(() => Core.validateData({ ...backup, entries: [{ id: "bad", exerciseId: "missing", date: "2024-01-01", reps: 2 }] }), /invalid workout entry/);
 

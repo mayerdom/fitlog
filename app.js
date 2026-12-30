@@ -26,6 +26,12 @@
     if (!saved) return Core.createInitialData();
     const parsed = JSON.parse(saved);
     Core.validateData(parsed);
+    const beforeUpgrade = JSON.stringify(parsed);
+    Core.upgradeDefaultExercises(parsed);
+    Core.validateData(parsed);
+    if (JSON.stringify(parsed) !== beforeUpgrade) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+    }
     return parsed;
   }
 
@@ -61,7 +67,8 @@
     const cards = data.exercises.map(exercise => {
       const total = Core.entryTotal(data.entries, exercise.id, today());
       const progress = exercise.goal ? Math.min(total / exercise.goal * 100, 100) : (total ? 100 : 0);
-      return `<article class="exercise-card">
+      const goalReached = total >= exercise.goal;
+      return `<article class="exercise-card${goalReached ? " goal-met" : ""}">
         <div class="exercise-card-top"><span class="exercise-name">${escapeHTML(exercise.name)}</span>
         <span class="exercise-progress-label">${fmtNumber(total)} / ${fmtNumber(exercise.goal)} today</span></div>
         <div class="progress-track" role="progressbar" aria-label="${escapeHTML(exercise.name)} daily goal" aria-valuemin="0" aria-valuemax="${exercise.goal || 1}" aria-valuenow="${Math.min(total, exercise.goal)}">
@@ -122,13 +129,19 @@
     const right = width - 12;
     const plotHeight = bottom - top;
     const maxValue = Math.max(goal, stats.average, ...bars.map(bar => bar.value || 0), 1);
-    const ceiling = maxValue * 1.13;
+    const rawStep = Math.max(1, maxValue / 4);
+    const power = 10 ** Math.floor(Math.log10(rawStep));
+    const normalizedStep = rawStep / power;
+    const yStep = (normalizedStep <= 1 ? 1 : normalizedStep <= 2 ? 2 : normalizedStep <= 5 ? 5 : 10) * power;
+    const axisStep = Math.max(1, yStep);
+    const ceiling = Math.max(axisStep * 4, Math.ceil(maxValue / axisStep) * axisStep);
     const y = value => bottom - (value / ceiling) * plotHeight;
     const plotWidth = right - left;
     const step = plotWidth / bars.length;
     const barWidth = Math.min(18, step * 0.58);
-    const ticks = [0, ceiling / 2, ceiling];
-    let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${chartHeight}" width="${width}" height="${chartHeight}" style="width:${width}px;max-width:none" role="img" aria-label="${escapeHTML(stats.label)} repetitions chart">`;
+    const ticks = [];
+    for (let value = 0; value <= ceiling; value += axisStep) ticks.push(value);
+    let svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${chartHeight}" width="${width}" height="${chartHeight}" role="img" aria-label="${escapeHTML(stats.label)} repetitions chart">`;
     ticks.forEach(value => {
       const yy = y(value);
       svg += `<line x1="${left}" y1="${yy}" x2="${right}" y2="${yy}" stroke="#eee" stroke-width="1"/>`;
@@ -147,9 +160,12 @@
           svg += `<path d="M${x},${y(value) + 3} Q${x},${y(value)} ${x + 3},${y(value)} H${x + barWidth - 3} Q${x + barWidth},${y(value)} ${x + barWidth},${y(value) + 3} V${y(goal)} H${x} Z" fill="#c9c9c9"/>`;
         }
       }
-      const labelY = chartHeight - 15;
-      svg += `<text x="${center}" y="${labelY}" text-anchor="middle" fill="#777" font-size="${stats.view === "month" ? 9 : 10}">${escapeHTML(bar.label)}</text>`;
-      svg += `<rect class="chart-hit" data-index="${index}" x="${center - Math.max(step * .48, 12)}" y="${top}" width="${Math.max(step * .96, 24)}" height="${bottom - top}" fill="transparent" pointer-events="all"/>`;
+      const showLabel = stats.view !== "month" || index === 0 || (index + 1) % 5 === 0;
+      if (showLabel) {
+        const labelY = chartHeight - 15;
+        svg += `<text x="${center}" y="${labelY}" text-anchor="middle" fill="#777" font-size="${stats.view === "month" ? 9 : 10}">${escapeHTML(bar.label)}</text>`;
+      }
+      svg += `<rect class="chart-hit" data-index="${index}" x="${left + step * index}" y="${top}" width="${step}" height="${bottom - top}" fill="transparent" pointer-events="all"/>`;
     });
     svg += `<line x1="${left}" y1="${y(stats.average)}" x2="${right}" y2="${y(stats.average)}" stroke="#888" stroke-width="1.5" stroke-dasharray="5 5"/>`;
     svg += `<line x1="${left}" y1="${y(goal)}" x2="${right}" y2="${y(goal)}" stroke="#c93636" stroke-width="1.5" stroke-dasharray="5 5"/>`;
@@ -211,7 +227,7 @@
     const stats = Core.getStatistics(exercise, data.entries, statsView, statsAnchor, new Date());
     statsAnchor = stats.start;
     const availableWidth = Math.floor(app.getBoundingClientRect().width);
-    const width = Math.max(availableWidth, statsView === "month" ? stats.bars.length * 25 + 58 : 0, statsView === "year" ? 346 : 0);
+    const width = availableWidth;
     const currentStart = Core.periodStart(statsView, new Date());
     const future = Core.periodStart(statsView, Core.shiftPeriod(statsView, statsAnchor, 1)) > currentStart;
     const exerciseOptions = data.exercises.map(item =>
@@ -224,18 +240,21 @@
           <button type="button" data-view="month" aria-label="Month" aria-pressed="${statsView === "month"}">M</button>
           <button type="button" data-view="year" aria-label="Year" aria-pressed="${statsView === "year"}">J</button>
         </div>
+        <button type="button" class="today-button" id="today-period">today</button>
       </div>
       <div class="period-nav">
         <button type="button" class="icon-button" id="previous-period" aria-label="Previous period">‹</button>
         <span class="period-label">${escapeHTML(stats.label)}</span>
         <button type="button" class="icon-button" id="next-period" aria-label="Next period" ${future ? "disabled" : ""}>›</button>
       </div>
-      <div class="chart-summary"><div><div class="small-label">${statsView === "year" ? "Average per day" : "Daily average"}</div><div class="average-number">${fmtNumber(stats.average)} <span class="muted" style="font-size:14px;font-weight:500">reps / day</span></div></div>
-        <div class="goal-summary">Daily goal · <strong>${fmtNumber(exercise.goal)}</strong></div></div>
+      <div class="chart-summary">
+        <div><div class="small-label">${statsView === "year" ? "Average per day" : "Daily average"}</div><div class="average-number">${fmtNumber(stats.average)} <span class="muted" style="font-size:14px;font-weight:500">reps / day</span></div></div>
+        <div class="total-summary"><div class="small-label">Total</div><div class="total-number">${fmtNumber(stats.total)} <span>reps</span></div></div>
+      </div>
       <div class="chart-scroll">${chartSVG(stats, exercise.goal, width)}</div>
       <div class="chart-legend">
         <span class="legend-item"><i class="legend-line"></i>Period average</span>
-        <span class="legend-item"><i class="legend-line goal"></i>Daily goal</span>
+        <span class="legend-item"><i class="legend-line goal"></i>Daily goal · ${fmtNumber(exercise.goal)}</span>
         <span class="legend-item"><i class="legend-square"></i>To goal</span>
         <span class="legend-item"><i class="legend-square over"></i>Above goal</span>
       </div>
@@ -250,6 +269,10 @@
       statsView = button.dataset.view;
       renderStatistics();
     }));
+    document.getElementById("today-period").addEventListener("click", () => {
+      statsAnchor = new Date();
+      renderStatistics();
+    });
     document.getElementById("previous-period").addEventListener("click", () => {
       statsAnchor = Core.shiftPeriod(statsView, statsAnchor, -1);
       renderStatistics();
@@ -470,6 +493,8 @@
     try {
       const text = await file.text();
       const incoming = JSON.parse(text);
+      Core.validateData(incoming);
+      Core.upgradeDefaultExercises(incoming);
       Core.validateData(incoming);
       if (!confirm(`Replace the current fitlog data with this backup? It contains ${incoming.entries.length} workouts.`)) return;
       const previous = data;
