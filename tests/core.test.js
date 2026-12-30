@@ -63,8 +63,9 @@ const legacyWithHistory = {
   entries: [{ id: "squat-set", exerciseId: "squats", date: "2024-01-01", reps: 12 }]
 };
 Core.upgradeDefaultExercises(legacyWithHistory);
-assert.equal(legacyWithHistory.exercises[2].id, "squats");
-assert.equal(legacyWithHistory.exercises[3].id, "biceps-curls");
+assert.deepEqual(legacyWithHistory.exercises.map(exercise => exercise.id), [
+  "push-ups", "pull-ups", "biceps-curls", "squats"
+]);
 assert.equal(legacyWithHistory.entries[0].exerciseId, "squats");
 assert.throws(() => Core.validateData({ version: 1, exercises: [], entries: [] }), /at least one exercise/);
 assert.throws(() => Core.validateData({ ...backup, entries: [{ id: "bad", exerciseId: "missing", date: "2024-01-01", reps: 2 }] }), /invalid workout entry/);

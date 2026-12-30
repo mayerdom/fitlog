@@ -153,18 +153,24 @@
 
   function upgradeDefaultExercises(data) {
     const exercises = data.exercises;
-    if (exercises.some(exercise => exercise.id === "biceps-curls")) return data;
+    const bicepsIndex = exercises.findIndex(exercise => exercise.id === "biceps-curls");
+    if (bicepsIndex !== -1) {
+      if (bicepsIndex !== 2) {
+        const [biceps] = exercises.splice(bicepsIndex, 1);
+        exercises.splice(Math.min(2, exercises.length), 0, biceps);
+      }
+      return data;
+    }
     const squatIndex = exercises.findIndex(exercise => exercise.id === "squats" && exercise.name === "Squats" &&
       exercise.goal === 50 && exercise.suggestions.length === 3 &&
       exercise.suggestions.every((value, index) => value === [10, 20, 30][index]));
     const hasSquatHistory = data.entries.some(entry => entry.exerciseId === "squats");
     const biceps = { id: "biceps-curls", name: "Biceps curls", goal: 40, suggestions: [10, 12, 15] };
     if (squatIndex !== -1 && !hasSquatHistory) {
-      exercises[squatIndex] = biceps;
+      exercises.splice(squatIndex, 1);
       if (data.selectedExerciseId === "squats") data.selectedExerciseId = biceps.id;
-    } else {
-      exercises.push(biceps);
     }
+    exercises.splice(Math.min(2, exercises.length), 0, biceps);
     return data;
   }
 
