@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#ffffff">
+    <meta name="description" content="A simple, private, offline fitness log.">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" href="./icons/fitlog.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="./icons/icon-192.png">
+    <link rel="stylesheet" href="./style.css">
+    <title>fitlog</title>
+  </head>
+  <body>
+    <div class="app-shell">
+      <header class="topbar">
+        <a class="wordmark" href="./" aria-label="fitlog home">FITLOG</a>
+        <span class="offline-note" id="connection-status">LOCAL · OFFLINE READY</span>
+      </header>
+
+      <main id="app" tabindex="-1"></main>
+
+      <nav class="bottom-nav" aria-label="Main navigation">
+        <button type="button" data-page="training" aria-current="page">Training</button>
+        <button type="button" data-page="statistics">Statistics</button>
+        <button type="button" data-page="settings">Settings</button>
+      </nav>
+    </div>
+    <dialog id="workout-dialog" aria-labelledby="workout-title"></dialog>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script src="./core.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>
