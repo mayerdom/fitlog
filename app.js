@@ -64,7 +64,7 @@
   function renderTraining() {
     const currentDate = Core.parseDate(today());
     const dayLabel = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" }).format(currentDate);
-    const cards = data.exercises.map(exercise => {
+    const cards = data.exercises.filter(exercise => !exercise.archived).map(exercise => {
       const total = Core.entryTotal(data.entries, exercise.id, today());
       const progress = exercise.goal ? Math.min(total / exercise.goal * 100, 100) : (total ? 100 : 0);
       const goalReached = total >= exercise.goal;
@@ -277,12 +277,14 @@
           <button type="button" data-view="month" aria-label="Month" aria-pressed="${statsView === "month"}">M</button>
           <button type="button" data-view="year" aria-label="Year" aria-pressed="${statsView === "year"}">J</button>
         </div>
-        <button type="button" class="today-button" id="today-period">today</button>
       </div>
       <div class="period-nav">
         <button type="button" class="icon-button" id="previous-period" aria-label="Previous period">‹</button>
         <span class="period-label">${escapeHTML(stats.label)}</span>
-        <button type="button" class="icon-button" id="next-period" aria-label="Next period" ${future ? "disabled" : ""}>›</button>
+        <div class="next-period-controls">
+          <button type="button" class="today-button" id="today-period">today</button>
+          <button type="button" class="icon-button" id="next-period" aria-label="Next period" ${future ? "disabled" : ""}>›</button>
+        </div>
       </div>
       <div class="chart-summary">
         <div><div class="small-label">${statsView === "year" ? "Average per day" : "Daily average"}</div><div class="average-number">${fmtNumber(stats.average)} <span class="muted" style="font-size:14px;font-weight:500">reps / day</span></div></div>
@@ -323,15 +325,18 @@
   }
 
   function renderSettings() {
-    const exercises = data.exercises.map(exercise => `<div class="settings-exercise" data-exercise-id="${escapeHTML(exercise.id)}">
+    const activeExercises = data.exercises.filter(exercise => !exercise.archived);
+    const exercises = activeExercises.map(exercise => `<div class="settings-exercise" data-exercise-id="${escapeHTML(exercise.id)}">
       <div><label class="small-label" for="name-${escapeHTML(exercise.id)}">Exercise</label><input id="name-${escapeHTML(exercise.id)}" data-field="name" maxlength="40" value="${escapeHTML(exercise.name)}" required></div>
       <div><label class="small-label" for="goal-${escapeHTML(exercise.id)}">Daily goal</label><input id="goal-${escapeHTML(exercise.id)}" data-field="goal" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="${exercise.goal}" required></div>
-      ${exercise.suggestions.map((value, index) => `<div><label class="small-label" for="suggestion-${escapeHTML(exercise.id)}-${index}">Quick ${index + 1}</label><input id="suggestion-${escapeHTML(exercise.id)}-${index}" data-suggestion="${index}" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="${value}" required></div>`).join("")}
+      ${exercise.suggestions.map((value, index) => `<div class="suggestion-field"><label class="small-label" for="suggestion-${escapeHTML(exercise.id)}-${index}">Quick ${index + 1}</label><input id="suggestion-${escapeHTML(exercise.id)}-${index}" data-suggestion="${index}" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="${value}" required></div>`).join("")}
+      <button type="button" class="archive-exercise-button" data-archive-exercise="${escapeHTML(exercise.id)}" aria-label="Delete ${escapeHTML(exercise.name)} exercise" title="Delete exercise">×</button>
     </div>`).join("");
     app.innerHTML = `<section class="page-heading"><div><h1>Settings</h1><p class="subheading">Your exercises and your data stay on this device.</p></div></section>
-      <section><div class="section-header"><h2>Exercises</h2></div><form id="settings-form">${exercises}
+      <section><div class="section-header"><h2>Exercises</h2></div><form id="settings-form">${exercises || `<p class="empty-state">No active exercises. Add an exercise to start logging again.</p>`}
         <div class="settings-actions" style="margin-top:16px"><button class="secondary-button" type="submit">Save exercise settings</button><button class="secondary-button" type="button" id="add-exercise">Add exercise</button></div>
       </form></section>
+      ${data.exercises.some(exercise => exercise.archived) ? `<p class="note" style="margin-top:16px">Deleted exercises are hidden from daily goals and logging. Their workout history remains available in Statistics.</p>` : ""}
       <section class="settings-section"><div class="section-header"><h2>Backup & restore</h2></div>
         <p class="note">Export a copy to keep your training history safe or move it to another device. Import replaces the data currently on this device.</p>
         <div class="settings-actions"><button type="button" class="secondary-button" id="export-data">Export backup</button><button type="button" class="secondary-button" id="import-data">Import backup</button></div>
@@ -354,9 +359,16 @@
         updated.push({ id: row.dataset.exerciseId, name, goal, suggestions });
       }
       const previous = data.exercises;
-      data.exercises = updated;
+      data.exercises = [...updated, ...previous.filter(exercise => exercise.archived)];
       saveAndRender("Exercise settings saved.", previous);
     });
+    app.querySelectorAll("[data-archive-exercise]").forEach(button => button.addEventListener("click", () => {
+      const exercise = byId(button.dataset.archiveExercise);
+      if (!exercise || !confirm(`Remove ${exercise.name} from daily goals and workout logging? Its workout history will remain available in Statistics.`)) return;
+      const previous = data.exercises;
+      data.exercises = data.exercises.map(item => item.id === exercise.id ? { ...item, archived: true } : item);
+      saveAndRender(`${exercise.name} removed. Workout history is preserved.`, previous);
+    }));
     document.getElementById("add-exercise").addEventListener("click", openAddExercise);
     document.getElementById("export-data").addEventListener("click", exportData);
     document.getElementById("import-data").addEventListener("click", () => document.getElementById("backup-file").click());
@@ -382,10 +394,15 @@
     }
     const title = mode === "previous" ? "Add previous workout" : "Log workout";
     dialog.className = "dialog";
+    const activeExercises = data.exercises.filter(exercise => !exercise.archived);
+    if (!activeExercises.length) {
+      announce("Add an exercise in Settings before logging a workout.");
+      return;
+    }
     dialog.innerHTML = `<div class="dialog-content">
       <div class="dialog-header"><h2 id="workout-title">${title}</h2><button type="button" class="text-button" id="close-workout">Close</button></div>
       <p class="muted" style="font-size:14px">Choose an exercise to continue.</p>
-      <div class="exercise-picker">${data.exercises.map(exercise =>
+      <div class="exercise-picker">${activeExercises.map(exercise =>
         `<button type="button" class="exercise-choice" data-exercise-id="${escapeHTML(exercise.id)}">
           <span>${escapeHTML(exercise.name)}</span><span aria-hidden="true">›</span>
         </button>`).join("")}</div>

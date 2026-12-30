@@ -31,9 +31,10 @@ The app and its installable icon work best when accessed using the HTTPS address
 ## Using fitlog
 
 - **Training:** choose **Log Workout**, select an exercise, enter today's reps or tap a quick suggestion, then save. You can also tap an exercise's daily-goal card to log it directly. Use **Add previous workout** beside Recent workouts to choose an exercise and date for an entry you missed. Recent workouts shows the latest three; **view more** expands to workouts from the last 30 days. Use the pen and trash icons to edit or delete an entry.
+- **Settings:** select the × beside an exercise to remove it from daily goals and new workout logging. Its existing entries are retained, and the exercise remains selectable in Statistics.
 - New installs include **Push-ups** (goal 100; suggestions 10, 20, 30), **Pull-ups** (goal 20; suggestions 3, 5, 8), and **Biceps curls** (goal 40; suggestions 10, 12, 15). Existing Squats records are preserved when updating.
-- **Statistics:** select an exercise, then choose **W** (week), **M** (month), or **J** (year). Use **today** to return to the current period, use the arrows, or swipe horizontally on the chart to move between periods. Charts fit the screen, show period totals and averages, and use whole-number vertical-axis labels. Press and hold a chart bar to see its date and value in reps; release to dismiss it.
-- **Settings:** rename exercises, change separate daily goals and quick-entry suggestions, or add an exercise. **Export backup** downloads a JSON copy. **Import backup** validates a JSON backup and asks before replacing the data on this device.
+- **Statistics:** select an exercise, then choose **W** (week), **M** (month), or **J** (year). Use **today** (above the next-period arrow) to return to the current period, use the arrows, or swipe horizontally on the chart to move between periods. Charts fit the screen, show period totals and averages, and use whole-number vertical-axis labels. Press and hold a chart bar to see its date and value in reps; release to dismiss it.
+- **Settings:** rename exercises, change separate daily goals and quick-entry suggestions, or add an exercise. The × beside an exercise removes it from daily goals and new workout logging while retaining its historical statistics. **Export backup** downloads a JSON copy. **Import backup** validates a JSON backup and asks before replacing the data on this device.
 
 ## Statistics and goal behavior
 

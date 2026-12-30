@@ -67,6 +67,19 @@ assert.deepEqual(legacyWithHistory.exercises.map(exercise => exercise.id), [
   "push-ups", "pull-ups", "biceps-curls", "squats"
 ]);
 assert.equal(legacyWithHistory.entries[0].exerciseId, "squats");
+const archivedExercise = { ...backup.exercises[0], archived: true };
+const archivedData = {
+  ...backup,
+  exercises: [archivedExercise],
+  entries: [{ id: "archived-workout", exerciseId: archivedExercise.id, date: "2024-01-01", reps: 25 }]
+};
+assert.equal(Core.validateData(archivedData), true);
+const archivedStats = Core.getStatistics(archivedExercise, archivedData.entries, "month", new Date(2024, 0, 1), new Date(2024, 0, 1));
+assert.equal(archivedStats.total, 25);
+assert.throws(() => Core.validateData({
+  ...archivedData,
+  exercises: [{ ...archivedExercise, archived: "yes" }]
+}), /invalid exercise/);
 assert.throws(() => Core.validateData({ version: 1, exercises: [], entries: [] }), /at least one exercise/);
 assert.throws(() => Core.validateData({ ...backup, entries: [{ id: "bad", exerciseId: "missing", date: "2024-01-01", reps: 2 }] }), /invalid workout entry/);
 

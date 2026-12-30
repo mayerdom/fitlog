@@ -184,6 +184,7 @@
       if (!exercise || typeof exercise.id !== "string" || !exercise.id || exerciseIds.has(exercise.id) ||
           typeof exercise.name !== "string" || !exercise.name.trim() ||
           !Number.isInteger(exercise.goal) || exercise.goal < 0 || exercise.goal > 1000000 ||
+          (exercise.archived !== undefined && typeof exercise.archived !== "boolean") ||
           !Array.isArray(exercise.suggestions) || exercise.suggestions.length !== 3 ||
           exercise.suggestions.some(value => !Number.isInteger(value) || value < 0 || value > 1000000)) {
         throw new Error("The backup contains an invalid exercise.");
