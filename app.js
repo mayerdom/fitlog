@@ -107,19 +107,19 @@
     </section>
     <section><div class="section-header"><h2>Today</h2></div><div class="exercise-list">${cards}</div></section>
     <section class="section"><div class="section-header"><h2>Recent workouts</h2><div class="section-actions">
-      <button type="button" class="secondary-button previous-workout-button" id="add-previous-workout">Add previous workout</button>${showMore}
-    </div></div>    <div class="recent-list">${recentHTML}${showMore}</div></section>`;
+      <button type="button" class="secondary-button previous-workout-button" id="add-previous-workout">Add previous workout</button>
+    </div></div><div class="recent-list">${recentHTML}${showMore}</div></section>`;
     document.getElementById("log-workout").addEventListener("click", () => openExercisePicker("today"));
     document.getElementById("add-previous-workout").addEventListener("click", () => openExercisePicker("previous"));
     app.querySelectorAll("[data-log-exercise]").forEach(card => {
-    const log = () => openWorkoutDialog({ exerciseId: card.dataset.logExercise }, "today");
-    card.addEventListener("click", log);
-    card.addEventListener("keydown", event => {
-      if (event.key === "Enter" || event.key === " ") {
-        event.preventDefault();
-        log();
-      }
-    });
+      const log = () => openWorkoutDialog({ exerciseId: card.dataset.logExercise }, "today");
+      card.addEventListener("click", log);
+      card.addEventListener("keydown", event => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          log();
+        }
+      });
     });
     document.getElementById("toggle-workout-history")?.addEventListener("click", () => {
       showAllEntries = !showAllEntries;
