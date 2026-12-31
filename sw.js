@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "fitlog-shell-v4";
+const CACHE_NAME = "fitlog-shell-v6";
 const SHELL = [
   "./",
   "./index.html",

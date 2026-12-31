@@ -17,6 +17,11 @@ assert.equal(Core.calendarDaysBetween(new Date(2024, 2, 9), new Date(2024, 2, 11
 assert.equal(Core.parseDate("2024-02-29").getDate(), 29);
 assert.equal(Core.parseDate("2023-02-29"), null);
 assert.equal(Core.entryTotal(entries, exercise.id, "2024-02-01"), 100);
+assert.deepEqual(Core.exercisesWithEntries([
+  { id: "push-ups" },
+  { id: "pull-ups" },
+  { id: "squats" }
+], entries).map(item => item.id), ["push-ups", "pull-ups"]);
 
 const month = Core.getStatistics(exercise, entries, "month", new Date(2024, 1, 1), new Date(2024, 2, 5));
 assert.equal(month.bars.length, 29);
@@ -74,6 +79,19 @@ const archivedData = {
   entries: [{ id: "archived-workout", exerciseId: archivedExercise.id, date: "2024-01-01", reps: 25 }]
 };
 assert.equal(Core.validateData(archivedData), true);
+assert.deepEqual(Core.exercisesWithEntries([archivedExercise], archivedData.entries), [archivedExercise]);
+const inactiveExercise = { ...backup.exercises[1], inactive: true };
+assert.equal(Core.validateData({
+  ...backup,
+  exercises: [inactiveExercise],
+  selectedExerciseId: inactiveExercise.id,
+  entries: [{ id: "inactive-workout", exerciseId: inactiveExercise.id, date: "2024-01-01", reps: 8 }]
+}), true);
+assert.deepEqual(Core.exercisesWithEntries([inactiveExercise], [{ id: "inactive-workout", exerciseId: inactiveExercise.id }]), [inactiveExercise]);
+assert.deepEqual(Core.loggableExercises([backup.exercises[0], inactiveExercise]), [backup.exercises[0]]);
+const reactivatedExercise = { ...inactiveExercise, inactive: false };
+assert.deepEqual(Core.loggableExercises([backup.exercises[0], reactivatedExercise]), [backup.exercises[0], reactivatedExercise]);
+assert.deepEqual(Core.loggableExercises([{ ...backup.exercises[0], archived: true }, reactivatedExercise]), [reactivatedExercise]);
 const archivedStats = Core.getStatistics(archivedExercise, archivedData.entries, "month", new Date(2024, 0, 1), new Date(2024, 0, 1));
 assert.equal(archivedStats.total, 25);
 assert.throws(() => Core.validateData({

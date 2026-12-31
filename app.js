@@ -64,7 +64,7 @@
   function renderTraining() {
     const currentDate = Core.parseDate(today());
     const dayLabel = new Intl.DateTimeFormat(undefined, { weekday: "long", month: "long", day: "numeric" }).format(currentDate);
-    const cards = data.exercises.filter(exercise => !exercise.archived).map(exercise => {
+    const cards = Core.loggableExercises(data.exercises).map(exercise => {
       const total = Core.entryTotal(data.entries, exercise.id, today());
       const progress = exercise.goal ? Math.min(total / exercise.goal * 100, 100) : (total ? 100 : 0);
       const goalReached = total >= exercise.goal;
@@ -75,7 +75,7 @@
           <div class="progress-fill" style="width:${progress}%"></div>
         </div>
       </article>`;
-    }).join("");
+    }).join("") || `<p class="empty-state">No active daily goals. Reactivate an exercise or add one in Settings.</p>`;
     const cutoff = Core.dateString(Core.addDays(currentDate, -29));
     const recent = [...data.entries]
       .filter(entry => entry.date >= cutoff && entry.date <= today())
@@ -170,10 +170,10 @@
       if (bar.value !== null && bar.value > 0) {
         const below = Math.min(value, goal);
         const belowHeight = below / ceiling * plotHeight;
-        svg += `<rect x="${x}" y="${bottom - belowHeight}" width="${barWidth}" height="${belowHeight}" rx="3" fill="#555"/>`;
+        svg += `<rect x="${x}" y="${bottom - belowHeight}" width="${barWidth}" height="${belowHeight}" rx="3" fill="#c9c9c9"/>`;
         if (value > goal) {
           const aboveHeight = (value - goal) / ceiling * plotHeight;
-          svg += `<path d="M${x},${y(value) + 3} Q${x},${y(value)} ${x + 3},${y(value)} H${x + barWidth - 3} Q${x + barWidth},${y(value)} ${x + barWidth},${y(value) + 3} V${y(goal)} H${x} Z" fill="#c9c9c9"/>`;
+          svg += `<path d="M${x},${y(value) + 3} Q${x},${y(value)} ${x + 3},${y(value)} H${x + barWidth - 3} Q${x + barWidth},${y(value)} ${x + barWidth},${y(value) + 3} V${y(goal)} H${x} Z" fill="#555"/>`;
         }
       }
       const showLabel = stats.view !== "month" || index === 0 || (index + 1) % 5 === 0;
@@ -255,11 +255,12 @@
   }
 
   function renderStatistics() {
-    if (!data.exercises.length) {
-      app.innerHTML = `<div class="error-panel">Add an exercise in Settings to see statistics.</div>`;
+    const availableExercises = Core.exercisesWithEntries(data.exercises, data.entries);
+    if (!availableExercises.length) {
+      app.innerHTML = `<section class="page-heading"><div><h1>Statistics</h1><p class="subheading">One exercise, one clear view.</p></div></section><p class="empty-state">Statistics will appear after you log a workout.</p>`;
       return;
     }
-    if (!byId(data.selectedExerciseId)) data.selectedExerciseId = data.exercises[0].id;
+    if (!availableExercises.some(exercise => exercise.id === data.selectedExerciseId)) data.selectedExerciseId = availableExercises[0].id;
     const exercise = byId(data.selectedExerciseId);
     const stats = Core.getStatistics(exercise, data.entries, statsView, statsAnchor, new Date());
     statsAnchor = stats.start;
@@ -267,7 +268,7 @@
     const width = availableWidth;
     const currentStart = Core.periodStart(statsView, new Date());
     const future = Core.periodStart(statsView, Core.shiftPeriod(statsView, statsAnchor, 1)) > currentStart;
-    const exerciseOptions = data.exercises.map(item =>
+    const exerciseOptions = availableExercises.map(item =>
       `<option value="${escapeHTML(item.id)}" ${item.id === exercise.id ? "selected" : ""}>${escapeHTML(item.name)}</option>`).join("");
     app.innerHTML = `<section class="page-heading"><div><h1>Statistics</h1><p class="subheading">One exercise, one clear view.</p></div></section>
       <div class="stats-controls">
@@ -325,18 +326,21 @@
   }
 
   function renderSettings() {
-    const activeExercises = data.exercises.filter(exercise => !exercise.archived);
-    const exercises = activeExercises.map(exercise => `<div class="settings-exercise" data-exercise-id="${escapeHTML(exercise.id)}">
+    const visibleExercises = data.exercises.filter(exercise => !exercise.archived);
+    const exercises = visibleExercises.map(exercise => `<div class="settings-exercise" data-exercise-id="${escapeHTML(exercise.id)}">
       <div><label class="small-label" for="name-${escapeHTML(exercise.id)}">Exercise</label><input id="name-${escapeHTML(exercise.id)}" data-field="name" maxlength="40" value="${escapeHTML(exercise.name)}" required></div>
       <div><label class="small-label" for="goal-${escapeHTML(exercise.id)}">Daily goal</label><input id="goal-${escapeHTML(exercise.id)}" data-field="goal" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="${exercise.goal}" required></div>
       ${exercise.suggestions.map((value, index) => `<div class="suggestion-field"><label class="small-label" for="suggestion-${escapeHTML(exercise.id)}-${index}">Quick ${index + 1}</label><input id="suggestion-${escapeHTML(exercise.id)}-${index}" data-suggestion="${index}" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="${value}" required></div>`).join("")}
-      <button type="button" class="archive-exercise-button" data-archive-exercise="${escapeHTML(exercise.id)}" aria-label="Delete ${escapeHTML(exercise.name)} exercise" title="Delete exercise">×</button>
+      <div class="exercise-row-actions">
+        <button type="button" class="archive-exercise-button" data-archive-exercise="${escapeHTML(exercise.id)}" aria-label="Delete ${escapeHTML(exercise.name)} exercise" title="Delete exercise">×</button>
+        <button type="button" class="exercise-activity-button" data-toggle-inactive="${escapeHTML(exercise.id)}">${exercise.inactive ? "Reactivate" : "Inactivate"}</button>
+      </div>
     </div>`).join("");
     app.innerHTML = `<section class="page-heading"><div><h1>Settings</h1><p class="subheading">Your exercises and your data stay on this device.</p></div></section>
       <section><div class="section-header"><h2>Exercises</h2></div><form id="settings-form">${exercises || `<p class="empty-state">No active exercises. Add an exercise to start logging again.</p>`}
         <div class="settings-actions" style="margin-top:16px"><button class="secondary-button" type="submit">Save exercise settings</button><button class="secondary-button" type="button" id="add-exercise">Add exercise</button></div>
       </form></section>
-      ${data.exercises.some(exercise => exercise.archived) ? `<p class="note" style="margin-top:16px">Deleted exercises are hidden from daily goals and logging. Their workout history remains available in Statistics.</p>` : ""}
+      ${data.exercises.some(exercise => exercise.archived || exercise.inactive) ? `<p class="note" style="margin-top:16px">Inactive and deleted exercises are hidden from daily goals and logging. Their workout history remains available in Statistics.</p>` : ""}
       <section class="settings-section"><div class="section-header"><h2>Backup & restore</h2></div>
         <p class="note">Export a copy to keep your training history safe or move it to another device. Import replaces the data currently on this device.</p>
         <div class="settings-actions"><button type="button" class="secondary-button" id="export-data">Export backup</button><button type="button" class="secondary-button" id="import-data">Import backup</button></div>
@@ -356,7 +360,7 @@
           announce("Enter a name and whole numbers from 0 to 1,000,000.");
           return;
         }
-        updated.push({ id: row.dataset.exerciseId, name, goal, suggestions });
+        updated.push({ ...byId(row.dataset.exerciseId), id: row.dataset.exerciseId, name, goal, suggestions });
       }
       const previous = data.exercises;
       data.exercises = [...updated, ...previous.filter(exercise => exercise.archived)];
@@ -368,6 +372,13 @@
       const previous = data.exercises;
       data.exercises = data.exercises.map(item => item.id === exercise.id ? { ...item, archived: true } : item);
       saveAndRender(`${exercise.name} removed. Workout history is preserved.`, previous);
+    }));
+    app.querySelectorAll("[data-toggle-inactive]").forEach(button => button.addEventListener("click", () => {
+      const exercise = byId(button.dataset.toggleInactive);
+      if (!exercise) return;
+      const previous = data.exercises;
+      data.exercises = data.exercises.map(item => item.id === exercise.id ? { ...item, inactive: !item.inactive } : item);
+      saveAndRender(exercise.inactive ? `${exercise.name} reactivated.` : `${exercise.name} inactivated.`, previous);
     }));
     document.getElementById("add-exercise").addEventListener("click", openAddExercise);
     document.getElementById("export-data").addEventListener("click", exportData);
@@ -394,7 +405,7 @@
     }
     const title = mode === "previous" ? "Add previous workout" : "Log workout";
     dialog.className = "dialog";
-    const activeExercises = data.exercises.filter(exercise => !exercise.archived);
+    const activeExercises = Core.loggableExercises(data.exercises);
     if (!activeExercises.length) {
       announce("Add an exercise in Settings before logging a workout.");
       return;

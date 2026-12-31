@@ -68,6 +68,15 @@
       total + (entry.exerciseId === exerciseId && entry.date === date ? entry.reps : 0), 0);
   }
 
+  function exercisesWithEntries(exercises, entries) {
+    const exerciseIds = new Set(entries.map(entry => entry.exerciseId));
+    return exercises.filter(exercise => exerciseIds.has(exercise.id));
+  }
+
+  function loggableExercises(exercises) {
+    return exercises.filter(exercise => !exercise.archived && !exercise.inactive);
+  }
+
   function formatRange(view, start, end) {
     const monthYear = new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" });
     if (view === "week") {
@@ -185,6 +194,7 @@
           typeof exercise.name !== "string" || !exercise.name.trim() ||
           !Number.isInteger(exercise.goal) || exercise.goal < 0 || exercise.goal > 1000000 ||
           (exercise.archived !== undefined && typeof exercise.archived !== "boolean") ||
+          (exercise.inactive !== undefined && typeof exercise.inactive !== "boolean") ||
           !Array.isArray(exercise.suggestions) || exercise.suggestions.length !== 3 ||
           exercise.suggestions.some(value => !Number.isInteger(value) || value < 0 || value > 1000000)) {
         throw new Error("The backup contains an invalid exercise.");
@@ -214,7 +224,9 @@
     dateString,
     daysInMonth,
     entryTotal,
+    exercisesWithEntries,
     getStatistics,
+    loggableExercises,
     mondayOf,
     parseDate,
     periodStart,
